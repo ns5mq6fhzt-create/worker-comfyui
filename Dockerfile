@@ -59,6 +59,20 @@ RUN if [ -n "${CUDA_VERSION_FOR_COMFY}" ]; then \
       /usr/bin/yes | comfy --workspace /comfyui install --version "${COMFYUI_VERSION}" --nvidia; \
     fi
 
+# Jade Studio finishing nodes: FaceDetailer (Impact Pack + Subpack) and Detail Daemon.
+# Cloned before the requirements step below so their Python deps land in /opt/venv.
+RUN cd /comfyui/custom_nodes \
+    && git clone --depth 1 https://github.com/ltdrdata/ComfyUI-Impact-Pack \
+    && git clone --depth 1 https://github.com/ltdrdata/ComfyUI-Impact-Subpack \
+    && git clone --depth 1 https://github.com/Jonseed/ComfyUI-Detail-Daemon
+
+# YOLO detectors used by Jade Studio (face and hands), baked into the image,
+# and whitelisted so Impact Subpack can always load them.
+RUN mkdir -p /comfyui/models/ultralytics/bbox /comfyui/user/default/ComfyUI-Impact-Subpack \
+    && wget -q -O /comfyui/models/ultralytics/bbox/face_yolov8m.pt https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt \
+    && wget -q -O /comfyui/models/ultralytics/bbox/hand_yolov8s.pt https://huggingface.co/Bingsu/adetailer/resolve/main/hand_yolov8s.pt \
+    && printf 'face_yolov8m.pt\nhand_yolov8s.pt\n' > /comfyui/user/default/ComfyUI-Impact-Subpack/model-whitelist.txt
+
 # Upgrade PyTorch if needed (for newer CUDA versions)
 RUN if [ "$ENABLE_PYTORCH_UPGRADE" = "true" ]; then \
       uv pip install --force-reinstall torch torchvision torchaudio --index-url ${PYTORCH_INDEX_URL}; \
